@@ -39,12 +39,24 @@ class SourceChecks(unittest.TestCase):
                       "ro.system.kuu.usb_image", "MANAGE_USB"):
             self.assertIn(guard, patch)
 
+    def test_usb_data_connection(self):
+        # The Duo can enumerate while both USB power indicators remain false.
+        manager = (USB / "android-17.patch").read_text()
+        self.assertIn("boolean imageCable() { return mConnected; }", manager)
+
     def test_usb_queue_isolation(self):
         service = (USB / "KuuUsbImage.java").read_text()
         # UsbHandler removes messages numbered zero during gadget rebinding.
         # Handler.post uses that same number for Runnable callbacks.
         self.assertIn("handler = new Handler(h.getLooper());", service)
         self.assertIn("handler.postDelayed(poll,", service)
+
+    def test_screen_off(self):
+        service = (USB / "KuuUsbImage.java").read_text()
+        self.assertIn("PowerManager.class).isInteractive()", service)
+        self.assertIn("!keyguard.isKeyguardLocked()", service)
+        self.assertIn("!keyguard.isDeviceLocked()", service)
+        self.assertIn("IntentFilter(Intent.ACTION_SCREEN_OFF)", service)
 
     def test_scope(self):
         policy = (DEVICE / "policy/kuu_image.te").read_text()

@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -107,6 +108,14 @@ final class KuuUsbImage {
         context.registerReceiverAsUser(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { tick(); }
         }, UserHandle.SYSTEM, new IntentFilter(Intent.ACTION_USER_UNLOCKED), null, handler);
+        // A quick sleep/wake can occur entirely between polls. Stop even
+        // if the display is already interactive again when this is delivered.
+        context.registerReceiverAsUser(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (tx.phase != ERROR) stop("POLICY_BLOCKED");
+            }
+        }, UserHandle.SYSTEM, new IntentFilter(Intent.ACTION_SCREEN_OFF), null, handler,
+                Context.RECEIVER_NOT_EXPORTED);
         if (gadget.interrupted()) recover();
         tick();
     }
@@ -134,8 +143,13 @@ final class KuuUsbImage {
         return context.getSystemService(UserManager.class).isUserUnlocked(UserHandle.SYSTEM);
     }
     private boolean allowed() {
-        return initialized && android.os.SELinux.isSELinuxEnforced() && usb.allowed() && ActivityManager.getCurrentUser() == 0 && unlocked()
-                && !context.getSystemService(KeyguardManager.class).isDeviceLocked()
+        // UsbDeviceManager treats a non-secure keyguard as unlocked. Image
+        // sharing requires a visible owner session even without a PIN.
+        KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
+        return initialized && android.os.SELinux.isSELinuxEnforced() && usb.allowed()
+                && ActivityManager.getCurrentUser() == 0 && unlocked()
+                && context.getSystemService(PowerManager.class).isInteractive()
+                && !keyguard.isKeyguardLocked() && !keyguard.isDeviceLocked()
                 && (!usb.adb() || !context.getSystemService(UserManager.class)
                     .hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES, UserHandle.SYSTEM));
     }

@@ -12,6 +12,14 @@ vendor/kuu/hostimage/tools/test.sh
 
 The checks cover the reference profile, picker exposure, framework guards, copy validation, link order, connection indicator, consecutive ejects, timeouts and recovery using a fake USB backend. They cannot validate Android message scheduling, the board’s actual labels or PC enumeration.
 
+## Lock and disconnect checks
+
+Use disposable media and unmount it on the host before interrupting a session.
+
+- Turn off the screen with the picker open. Verify IDLE and a rejected request while the keyguard is showing, including with swipe-only unlock.
+- Turn off the screen during an active share. Confirm the device disappears on the PC and stays gone even if USB reconfiguration wakes the phone.
+- Unplug during sharing for 15 seconds with the screen awake. Verify IDLE before reconnecting and check that the disk stays gone afterward. A brief bus reset should leave the share intact.
+
 ## Test a device
 
 1. Start with a small disposable hybrid ISO with an optical boot catalog. Record its byte count and SHA-256. Copy it to a dedicated folder in internal storage. Use a trusted PC and a known data cable. Keep the owner unlocked and any other USB hosts disconnected.

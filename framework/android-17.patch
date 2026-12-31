@@ -37,7 +37,7 @@ diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/se
 +                    && !hasMessages(MSG_FUNCTION_SWITCH_TIMEOUT);
 +        }
 +
-+        protected boolean imageCable() { return mSinkPower || mUsbCharging; }
++        protected boolean imageCable() { return mConnected; }
 +
          private boolean mHostConnected;
          private boolean mUsbAccessoryConnected;

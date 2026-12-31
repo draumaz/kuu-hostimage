@@ -19,7 +19,9 @@ On the original Surface Duo running [Kuu](https://github.com/draumaz/kuu) build 
 | USB disk | Direct-access disk, read-only | 512 B | 512 B through 8 GiB |
 | CD-ROM | Optical drive, read-only | 2,048 B | 614,400 through 2,359,293,952 B |
 
-The file size must be a multiple of the sector size. A USB disk generally needs a disk image or hybrid ISO to boot. **Firmware boot has not been verified.** The [hardware notes](https://github.com/draumaz/kuu/blob/d42383f523d8de5fb2fcabb0f499626f287ca00e/docs/agent/HOST_IMAGE.md) cover the Kuu implementation. This standalone extraction adds a board profile and a connection indicator adjustment. It has been compiled and host-tested, and still needs a complete ROM build and hardware validation.
+On Kuu 2026123102 the same image passed both read-only checks. Unplugging the cable ended disk sharing in about seven seconds. Reconnecting left the disk unshared. Turning the screen off ejected the CD-ROM and canceled a pending picker in a separate test.
+
+The file size must be a multiple of the sector size. A USB disk generally needs a disk image or hybrid ISO to boot. **Booting a physical computer from the phone remains unverified.** The [hardware notes](https://github.com/draumaz/kuu/blob/cdce72df8af658771d7710bf1cbf28c0ad0220f8/docs/agent/HOST_IMAGE.md) cover Kuu’s integrated implementation. The standalone port has passed host tests and still needs a full ROM build and device validation.
 
 ## For ROM and kernel maintainers
 

@@ -29,6 +29,8 @@ The tool checks the complete diff before writing. It changes UsbDeviceManager an
 python3 "$hi/tools/framework.py" diff --profile duo > /tmp/host-image.patch
 ```
 
+Use the debounced USB data connection (`mConnected` on Android 17) for cable presence. The Duo can enumerate while both `mSinkPower` and `mUsbCharging` are false. A bus reset may clear configuration while the cable stays connected. Once a connection has been observed, the switch allows 2.5 seconds after Android reports a disconnect before restoring normal USB.
+
 Keep the service’s own Handler on the USB looper. Android removes pending USB state messages with code zero during disconnect. Sharing that Handler would also cancel posted copy completions and state polls.
 
 ## 3. Select the product
