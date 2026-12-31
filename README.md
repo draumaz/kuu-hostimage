@@ -4,6 +4,12 @@ Share an image from an Android phone as a **read-only USB disk or CD-ROM**. A co
 
 Open Host Image, choose a mode, select a local file and confirm **Share read-only**. Keep the phone unlocked. Eject in Host Image when the computer finishes reading. Android restores the previous USB connection.
 
+| USB disk · Dark | CD-ROM · Light |
+| :---: | :---: |
+| [![Host Image on Surface Duo in dark mode with USB disk selected](docs/images/duo-usb-disk.png)](docs/images/duo-usb-disk.png) | [![Host Image on Surface Duo in light mode with CD-ROM selected](docs/images/duo-cd-rom.png)](docs/images/duo-cd-rom.png) |
+
+Captured on the original Surface Duo running Kuu 2026123011. Select either screenshot to see it at full size.
+
 ## What works
 
 On the original Surface Duo running [Kuu](https://github.com/draumaz/kuu) build 2026123011 with kernel #188 and SELinux enforcing, a Linux PC read the same 17,190,912-byte ISO in two consecutive sessions. Both whole-device SHA-256 hashes matched the source. Eject restored normal wired debugging each time, without a restart.
