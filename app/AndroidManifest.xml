@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.kuu.hostimage">
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <queries>
+        <provider android:authorities="com.android.externalstorage.documents" />
+    </queries>
+    <application android:allowBackup="false" android:icon="@mipmap/ic_host_image"
+        android:label="@string/app_name" android:theme="@style/AppTheme">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".PickActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="dev.kuu.hostimage.pick"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" />
+    </application>
+</manifest>

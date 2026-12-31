@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Host Image</string>
+    <string name="disk">USB disk</string>
+    <string name="cdrom">CD-ROM</string>
+    <string name="start">Share read-only</string>
+    <string name="confirm">Share as %1$s?</string>
+    <string name="warning">Any computer you connect can read the entire image until you eject it. USB file transfers and debugging may disconnect.</string>
+    <string name="invalid">Choose an image from Internal storage. Check the size and format for this mode.</string>
+    <string name="expired">Sharing stopped. Open Host Image to check the connection.</string>
+</resources>

@@ -1,0 +1,26 @@
+Kuu Host Image
+Copyright 2026 Kuu Host Image contributors
+
+The standalone distribution, launcher and picker, integration tool, and
+documentation use GPL-3.0-only unless an individual file specifies otherwise.
+See LICENSE. The launcher and picker are adapted from Kuu and the HostImage
+prototype for this distribution.
+
+The Android USB service sources and framework hooks under framework/ derive
+from Kuu and the Android Open Source Project. They retain Apache-2.0.
+The Android Open Source Project copyright notices on UsbDeviceManager.java
+and UsbService.java remain in those source files. Changes include the
+image controller, policy checks, lifecycle handling, shell interface,
+device profile and connection notifications. The Duo profile, init rules,
+policy and files carrying Apache-2.0 identifiers retain Apache-2.0.
+See LICENSES/Apache-2.0.txt. No license change is made to Android or Linux.
+
+app/res/font/google_sans_flex.ttf
+Copyright 2025 The Google Sans Project Authors
+https://github.com/googlefonts/googlesans
+Distributed unmodified under SIL Open Font License 1.1.
+See app/assets/OFL-GoogleSans.txt, also bundled in the app.
+
+Source lineage
+https://github.com/draumaz/kuu/commit/d42383f523d8de5fb2fcabb0f499626f287ca00e
+https://android.googlesource.com/platform/frameworks/base/+/android-17.0.0_r2/

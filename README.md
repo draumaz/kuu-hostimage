@@ -1,0 +1,32 @@
+# Kuu Host Image
+
+Share an image from an Android phone as a **read-only USB disk or CD-ROM**. A connected computer sees standard USB storage. It needs no companion software.
+
+Open Host Image, choose a mode, select a local file and confirm **Share read-only**. Keep the phone unlocked. Eject in Host Image when the computer finishes reading. Android restores the previous USB connection.
+
+## What works
+
+On the original Surface Duo running [Kuu](https://github.com/draumaz/kuu) build 2026123011 with kernel #188 and SELinux enforcing, a Linux PC read the same 17,190,912-byte ISO in two consecutive sessions. Both whole-device SHA-256 hashes matched the source. Eject restored normal wired debugging each time, without a restart.
+
+| Mode | What the PC saw | Logical sector | Image limits |
+| --- | --- | ---: | --- |
+| USB disk | Direct-access disk, read-only | 512 B | 512 B through 8 GiB |
+| CD-ROM | Optical drive, read-only | 2,048 B | 614,400 through 2,359,293,952 B |
+
+The file size must be a multiple of the sector size. A USB disk generally needs a disk image or hybrid ISO to boot. **Firmware boot has not been verified.** The [hardware notes](https://github.com/draumaz/kuu/blob/d42383f523d8de5fb2fcabb0f499626f287ca00e/docs/agent/HOST_IMAGE.md) cover the Kuu implementation. This standalone extraction adds a board profile and a connection indicator adjustment. It has been compiled and host-tested, and still needs a complete ROM build and hardware validation.
+
+## For ROM and kernel maintainers
+
+This is experimental Android platform source. Installing the APK alone cannot add USB functions. The reference integration targets Android 17, the legacy property-driven USB device manager and the original Duo. A gadget HAL that owns USB switching needs its own backend.
+
+- [Integrate with an Android ROM](docs/ROM.md) covers the reproducible framework patch, build flags, privileges and rollback.
+- [Port a board or kernel](docs/KERNEL.md) covers ConfigFS, USB composition, kernel options and SELinux.
+- [Test a port](docs/TESTING.md) covers acceptance checks, recovery, diagnostics and the optional shell interface.
+
+The app runs under its own UID. Android checks the preinstalled caller and device policy, then asks for confirmation for each image. A private copy in credential-encrypted storage backs the USB device. Allow space for that copy plus 1 GiB. **Any computer connected during sharing can read the entire image**, including unused sectors. Start with a disposable image and a trusted PC. Do not expose a live filesystem or personal backup.
+
+## Credits and license
+
+Developed for [Kuu](https://github.com/draumaz/kuu), built on the work of [duo-de](https://github.com/Archfx/duo-de), AOSP and Linux USB gadget maintainers. The launcher and picker grew out of the original HostImage prototype.
+
+The project is distributed under [GNU GPL version 3 only](LICENSE). Existing Apache-2.0 components and the OFL font retain their licenses. See [NOTICE](NOTICE) for the file-level breakdown.

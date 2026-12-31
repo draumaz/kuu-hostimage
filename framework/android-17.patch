@@ -1,0 +1,201 @@
+diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+--- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
++++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+@@ -238,6 +238,11 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+     private static final String ADB_NOTIFICATION_CHANNEL_ID_TV = "usbdevicemanager.adb.tv";
+     private UsbHandler mHandler;
+ 
++    KuuUsbImage.Result imageCommand(String[] args) {
++        KuuUsbImage image = mHandler == null ? null : mHandler.mImage;
++        return image == null ? KuuUsbImage.denied("UNAVAILABLE") : image.command(args);
++    }
++
+     private final Object mLock = new Object();
+     private final Object mUsbAoaLock = new Object();
+ 
+@@ -913,6 +918,28 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+     abstract static class UsbHandler extends Handler {
+ 
+         // current USB state
++        protected KuuUsbImage mImage;
++        protected boolean imageOwnsUsb() {
++            return mImage != null && mImage.ownsUsb();
++        }
++
++        private boolean mImagePortBlocked;
++
++        protected boolean imageAllowed() {
++            android.app.admin.DevicePolicyManagerInternal policy =
++                    com.android.server.LocalServices.getService(
++                            android.app.admin.DevicePolicyManagerInternal.class);
++            return mBootCompleted && mSystemReady && mCurrentUser == 0 && !mScreenLocked
++                    && !mHostConnected && !mSourcePower && !mAudioAccessoryConnected
++                    && policy != null && policy.isUsbDataSignalingEnabled()
++                    && !mImagePortBlocked && !mUsbAccessoryConnected
++                    && mCurrentAccessory == null && isUsbTransferAllowed()
++                    && !hasMessages(MSG_ACCESSORY_MODE_ENTER_TIMEOUT)
++                    && !hasMessages(MSG_FUNCTION_SWITCH_TIMEOUT);
++        }
++
++        protected boolean imageCable() { return mSinkPower || mUsbCharging; }
++
+         private boolean mHostConnected;
+         private boolean mUsbAccessoryConnected;
+         private boolean mInHostModeWithNoAccessoryConnected;
+@@ -1467,7 +1494,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+             }
+         }
+ 
+-        private void updateUsbFunctions() {
++        protected void updateUsbFunctions() {
+             updateMidiFunction();
+             updateMtpFunction();
+         }
+@@ -1609,6 +1636,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                     int operationId = sUsbOperationCount.incrementAndGet();
+                     mConnected = (msg.arg1 == 1);
+                     mConfigured = (msg.arg2 == 1);
++                    if (mImage != null) mImage.configured(mConfigured);
+                     if (DEBUG) {
+                         Slog.i(TAG, "handleMessage MSG_UPDATE_STATE " + "mConnected:" + mConnected
+                                + " mConfigured:" + mConfigured);
+@@ -1637,7 +1665,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                         updateCurrentAccessory();
+                     }
+                     if (mBootCompleted) {
+-                        if (!mConnected && !hasMessages(MSG_ACCESSORY_MODE_ENTER_TIMEOUT)
++                        if (!imageOwnsUsb() && !mConnected && !hasMessages(MSG_ACCESSORY_MODE_ENTER_TIMEOUT)
+                                 && !hasMessages(MSG_FUNCTION_SWITCH_TIMEOUT)) {
+                             // restore defaults when USB is disconnected
+                             if (!mScreenLocked
+@@ -1658,6 +1686,12 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                     boolean prevHostConnected = mHostConnected;
+                     UsbPort port = (UsbPort) args.arg1;
+                     UsbPortStatus status = (UsbPortStatus) args.arg2;
++                    // HIDL 1.0 reports UNKNOWN for enabled data. Retain the separate
++                    // device-policy check and refuse every explicit disable reason.
++                    mImagePortBlocked = status != null && status.isConnected()
++                            && (status.getCurrentDataRole() != DATA_ROLE_DEVICE
++                            || (status.getUsbDataStatus() != UsbPortStatus.DATA_STATUS_UNKNOWN
++                                    && status.getUsbDataStatus() != UsbPortStatus.DATA_STATUS_ENABLED));
+ 
+                     if (status != null) {
+                         if (!status.isConnected()) {
+@@ -1840,6 +1874,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                 case MSG_BOOT_COMPLETED:
+                     operationId = sUsbOperationCount.incrementAndGet();
+                     mBootCompleted = true;
++                    if (mImage != null) mImage.boot();
+                     if (DEBUG) Slog.d(TAG, "MSG_BOOT_COMPLETED");
+                     finishBoot(operationId);
+                     break;
+@@ -2333,6 +2368,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+         private HashMap<String, HashMap<String, Pair<String, String>>> mOemModeMap;
+         private String mCurrentOemFunctions;
+         private String mCurrentFunctionsStr;
++        private Long mPendingImageFunctions;
+         private boolean mUsbDataUnlocked;
+ 
+         /**
+@@ -2344,6 +2380,49 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                 UsbAlsaManager alsaManager, UsbPermissionManager permissionManager) {
+             super(looper, context, deviceManager, alsaManager, permissionManager);
+             try {
++                if (android.os.SystemProperties.getBoolean("ro.system.kuu.usb_image", false)
++                        && KuuImageProfile.DEVICE.equals(android.os.Build.DEVICE)
++                        && KuuImageProfile.VENDOR_DEVICE.equals(SystemProperties.get("ro.product.vendor.device"))
++                        && KuuImageProfile.HARDWARE.equals(android.os.Build.HARDWARE)
++                        && isNormalBoot() && android.os.SELinux.isSELinuxEnforced()) {
++                    mImage = new KuuUsbImage(this, context, new KuuUsbImage.Legacy() {
++                        private Long savedFunctions;
++                        public boolean allowed() { return imageAllowed(); }
++                        public boolean cable() { return imageCable(); }
++                        public boolean adb() { return isAdbEnabled(); }
++                        public void select(String config) {
++                            if (savedFunctions == null) savedFunctions = mCurrentFunctions;
++                            mCurrentFunctionsApplied = false;
++                            mCurrentFunctions = UsbManager.FUNCTION_NONE;
++                            mUsbDataUnlocked = false;
++                            setUsbConfig(config);
++                        }
++                        public void finished(String config) {
++                            // Called only after verifying an allowlisted normal composition.
++                            mCurrentFunctionsStr = config;
++                            mCurrentOemFunctions = config;
++                            long restored = UsbManager.usbFunctionsFromString(config)
++                                    & ~UsbManager.FUNCTION_ADB;
++                            // Charging-only also uses the MTP gadget when ADB is off.
++                            // Do not turn on file access merely because that is the transport.
++                            mCurrentFunctions = savedFunctions != null && savedFunctions == restored
++                                    ? restored : UsbManager.FUNCTION_NONE;
++                            savedFunctions = null;
++                            mCurrentFunctionsApplied = true;
++                            mUsbDataUnlocked = isUsbDataTransferActive(mCurrentFunctions);
++                            updateUsbFunctions();
++                            updateUsbNotification(true);
++                            updateUsbStateBroadcastIfNeeded(getAppliedFunctions(mCurrentFunctions));
++                            if (mPendingImageFunctions != null) {
++                                long requested = mPendingImageFunctions;
++                                mPendingImageFunctions = null;
++                                post(() -> setEnabledFunctions(imageAllowed() ? requested
++                                        : UsbManager.FUNCTION_NONE, true,
++                                        sUsbOperationCount.incrementAndGet()));
++                            }
++                        }
++                    });
++                }
+                 readOemUsbOverrideConfig(context);
+                 // Restore default functions.
+                 mCurrentOemFunctions = getSystemProperty(getPersistProp(false),
+@@ -2481,6 +2560,13 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+         @Override
+         protected void setEnabledFunctions(long usbFunctions,
+                 boolean forceRestart, int operationId) {
++            if (imageOwnsUsb()) {
++                if (mBootCompleted && mImage != null && !mImage.recovering()) {
++                    mPendingImageFunctions = usbFunctions;
++                    mImage.interrupt();
++                }
++                return;
++            }
+             boolean usbDataUnlocked = isUsbDataTransferActive(usbFunctions);
+             if (DEBUG) {
+                 Slog.d(TAG, "setEnabledFunctions functions=" + usbFunctions +
+diff --git a/services/usb/java/com/android/server/usb/UsbService.java b/services/usb/java/com/android/server/usb/UsbService.java
+--- a/services/usb/java/com/android/server/usb/UsbService.java
++++ b/services/usb/java/com/android/server/usb/UsbService.java
+@@ -1678,6 +1678,34 @@ public class UsbService extends IUsbManager.Stub {
+         }
+     }
+ 
++    @Override
++    public int handleShellCommand(android.os.ParcelFileDescriptor in,
++            android.os.ParcelFileDescriptor out, android.os.ParcelFileDescriptor err, String[] args) {
++        if (args == null || args.length == 0 || !"kuu-image".equals(args[0])) {
++            return super.handleShellCommand(in, out, err, args);
++        }
++        KuuUsbImage.Result result;
++        if (Binder.getCallingUid() != android.os.Process.SHELL_UID
++                || mContext.checkCallingPermission(android.Manifest.permission.MANAGE_USB)
++                        != PackageManager.PERMISSION_GRANTED) {
++            result = KuuUsbImage.denied("PERMISSION_DENIED");
++        } else {
++            long identity = Binder.clearCallingIdentity();
++            try {
++                String[] command = java.util.Arrays.copyOfRange(args, 1, args.length);
++                if (!KuuImageSwitch.validCommand(command)) result = KuuUsbImage.denied("BAD_ARGUMENT");
++                else if (mDeviceManager == null) result = KuuUsbImage.denied("UNAVAILABLE");
++                else result = mDeviceManager.imageCommand(command);
++            } finally {
++                Binder.restoreCallingIdentity(identity);
++            }
++        }
++        PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(out.getFileDescriptor()));
++        pw.println(result.json);
++        pw.flush();
++        return result.code;
++    }
++
+     @NeverCompile // Avoid size overhead of debugging code.
+     @Override
+     public void dump(FileDescriptor fd, PrintWriter writer, String[] args) {

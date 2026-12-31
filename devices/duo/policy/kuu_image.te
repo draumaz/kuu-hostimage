@@ -1,0 +1,15 @@
+# Opt-in test product only. #188 uses the configfs superblock label for all
+# nodes (security/selinux/hooks.c). Only add the two missing read operations
+# for the existing gadget owner. Keep writes and directory access unchanged.
+allow system_server configfs:file read;
+allow system_server configfs:lnk_file read;
+type kuu_image_data, file_type, data_file_type, core_data_file_type;
+get_prop(system_server, ffs_control_prop)
+
+type_transition system_server system_data_file:dir kuu_image_data "kuu_usb";
+allow system_server kuu_image_data:dir create_dir_perms;
+allow system_server kuu_image_data:file create_file_perms;
+# fsg_lun_open runs in the writer. The mass-storage thread later calls
+# kernel_read -> vfs_read with that open file, never a writable medium.
+allow kernel system_server:fd use;
+allow kernel kuu_image_data:file read;
