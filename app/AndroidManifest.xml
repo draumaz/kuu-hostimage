@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <queries>
         <provider android:authorities="com.android.externalstorage.documents" />
+        <provider android:authorities="com.android.providers.downloads.documents" />
     </queries>
     <application android:allowBackup="false" android:icon="@mipmap/ic_host_image"
         android:label="@string/app_name" android:theme="@style/AppTheme">

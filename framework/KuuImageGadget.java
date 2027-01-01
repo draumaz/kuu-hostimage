@@ -16,8 +16,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 final class KuuImageGadget implements KuuImageSwitch.Backend {
-    private static final String ROOT = KuuImageProfile.ROOT;
-    private static final String LUN = ROOT + KuuImageProfile.LUN;
+    private static final String ROOT = KuuImageGuard.ROOT;
+    private static final String LUN = KuuImageGuard.LUN;
     private static final String UDC = KuuImageProfile.UDC;
     private static final String PATH = KuuImageStore.IMAGE.getPath();
     private final AtomicFile journal = new AtomicFile(
@@ -32,17 +32,14 @@ final class KuuImageGadget implements KuuImageSwitch.Backend {
     // fixed attributes and check the opened descriptor before any I/O.
     private static FileDescriptor openNode(String path, boolean write)
             throws IOException, ErrnoException {
-        boolean controller = path.equals(ROOT + "UDC");
-        if (controller ? write : !(path.equals(LUN + "file") || path.equals(LUN + "ro")
-                || path.equals(LUN + "removable") || path.equals(LUN + "cdrom"))) {
-            throw new IOException();
-        }
+        if (!KuuImageGuard.allowedNode(path, write)) throw new IOException();
         FileDescriptor fd = Os.open(path, (write ? OsConstants.O_WRONLY : OsConstants.O_RDONLY)
                 | OsConstants.O_NOFOLLOW | OsConstants.O_CLOEXEC, 0);
         boolean valid = false;
         try {
             StructStat st = Os.fstat(fd);
-            valid = OsConstants.S_ISREG(st.st_mode) && st.st_uid == 0
+            valid = OsConstants.S_ISREG(st.st_mode)
+                    && KuuImageGuard.safeNode(path, st.st_uid, st.st_gid, st.st_mode)
                     && KuuImageProfile.LABEL.equals(android.os.SELinux.getFileContext(fd));
             if (!valid) throw new IOException();
             return fd;
@@ -72,8 +69,7 @@ final class KuuImageGadget implements KuuImageSwitch.Backend {
     private static void write(String attr, String value) throws IOException {
         // No O_CREAT or truncation. One ConfigFS store, including the eject newline.
         try {
-            if ("file".equals(attr) ? (!value.isEmpty() && !PATH.equals(value))
-                    : !("0".equals(value) || "1".equals(value))) throw new IOException();
+            if (!KuuImageGuard.allowedStore(attr, value, PATH)) throw new IOException();
             FileDescriptor fd = openNode(LUN + attr, true);
             try {
                 byte[] bytes = (value + "\n").getBytes(StandardCharsets.UTF_8);
@@ -98,16 +94,45 @@ final class KuuImageGadget implements KuuImageSwitch.Backend {
         }
     }
 
+    private String lastBlock;
+
+    private boolean blocked(String reason) {
+        if (!reason.equals(lastBlock)) {
+            android.util.Slog.i("KuuImage", "Waiting for USB: " + reason);
+            lastBlock = reason;
+        }
+        return false;
+    }
+
     @Override public boolean ready(String mode) throws IOException {
         if (!mode.equals(config()) || !mode.equals(SystemProperties.get("sys.usb.state"))) {
-            return false;
+            return blocked("configuration transition");
         }
         String udc = read(ROOT + "UDC");
         if (mode.equals("none")) return udc.isEmpty();
-        if (!UDC.equals(udc)) return false;
+        if (!UDC.equals(udc)) {
+            // Only accept a quiescent charging transport. Both properties matched
+            // above. A live share always needs the actual controller and LUN links.
+            if (!"mtp".equals(mode) || !udc.isEmpty()
+                    || !KuuImageLinks.idleMtp(mode, udc, usb.chargingOnly(), link("f1"))) {
+                return blocked(!udc.isEmpty() ? "unexpected controller"
+                        : !"mtp".equals(mode) ? "controller unbound"
+                        : !usb.chargingOnly() ? "transfer requested" : "unexpected MTP link");
+            }
+            for (int i = 2; i <= 9; i++) {
+                if (link("f" + i) != null) return blocked("extra function");
+            }
+            lastBlock = null;
+            return true;
+        }
+        lastBlock = null;
         if (!mode.startsWith("mass_storage")) return true;
         if (mode.endsWith(",adb") && !"1".equals(SystemProperties.get("sys.usb.ffs.ready"))) {
             return false;
+        }
+        // Qualcomm init allocates slots f1 through f9. Never accept an extra function.
+        for (int i = 3; i <= 9; i++) {
+            if (link("f" + i) != null) return blocked("extra function");
         }
         if (!KuuImageLinks.matches(mode, link("f1"), link("f2"))) {
             android.util.Slog.w("KuuImage", "Unexpected USB function links for " + mode);
@@ -144,7 +169,8 @@ final class KuuImageGadget implements KuuImageSwitch.Backend {
             if (!OsConstants.S_ISREG(st.st_mode) || st.st_size != length || st.st_nlink != 1
                     || (st.st_mode & 0777) != 0400 || st.st_uid != android.os.Process.SYSTEM_UID
                     || !KuuImageStore.hasImageLabel(KuuImageStore.IMAGE)
-                    || !empty() || !"1".equals(read(LUN + "ro"))) throw new IOException();
+                    || !empty() || !"1".equals(read(LUN + "removable"))
+                    || !"1".equals(read(LUN + "ro"))) throw new IOException();
             write("file", PATH);
         } catch (ErrnoException e) {
             throw new IOException(e);

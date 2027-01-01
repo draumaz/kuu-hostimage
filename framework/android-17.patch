@@ -97,7 +97,7 @@ diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/se
          private boolean mUsbDataUnlocked;
  
          /**
-@@ -2344,6 +2380,49 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+@@ -2344,6 +2380,55 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                  UsbAlsaManager alsaManager, UsbPermissionManager permissionManager) {
              super(looper, context, deviceManager, alsaManager, permissionManager);
              try {
@@ -111,6 +111,12 @@ diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/se
 +                        public boolean allowed() { return imageAllowed(); }
 +                        public boolean cable() { return imageCable(); }
 +                        public boolean adb() { return isAdbEnabled(); }
++                        public boolean chargingOnly() {
++                            long requested = savedFunctions != null ? savedFunctions : mCurrentFunctions;
++                            return requested == UsbManager.FUNCTION_NONE && !mUsbDataUnlocked
++                                    && !isAdbEnabled() && (savedFunctions != null
++                                        || mCurrentFunctionsApplied);
++                        }
 +                        public void select(String config) {
 +                            if (savedFunctions == null) savedFunctions = mCurrentFunctions;
 +                            mCurrentFunctionsApplied = false;
@@ -147,7 +153,7 @@ diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/se
                  readOemUsbOverrideConfig(context);
                  // Restore default functions.
                  mCurrentOemFunctions = getSystemProperty(getPersistProp(false),
-@@ -2481,6 +2560,13 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+@@ -2481,6 +2566,13 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
          @Override
          protected void setEnabledFunctions(long usbFunctions,
                  boolean forceRestart, int operationId) {

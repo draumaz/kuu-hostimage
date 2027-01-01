@@ -59,12 +59,13 @@ final class KuuImageSwitch {
         if (!allowed) return "POLICY_BLOCKED";
         try {
             String current = io.config();
-            if (!normal(current) || !io.ready(current)) return "BUSY";
+            if (!normal(current)) return "USB_MODE";
+            if (!io.ready(current)) return "USB_NOT_READY";
         } catch (IOException | RuntimeException e) {
             return "CONTROLLER_ACCESS";
         }
         try {
-            if (!io.empty()) return "BUSY";
+            if (!io.empty()) return "USB_IN_USE";
             if (!io.attributes().matches("[01]{3}")) return "NO_LUN";
             return null;
         } catch (IOException | RuntimeException e) {

@@ -61,7 +61,7 @@ m KuuHostImage services.usb
 
 Then run the ROM’s full build, policy tests, signing and image verification. Deploy matching framework, app, policy and init artifacts together. System extensions may be a separate partition on your product. Check the packaged property, app and policy before testing. Do not add the app to a privileged permission allowlist or put it on a shared UID. Retain normal product signing and protect the app signing key.
 
-The non-exported picker accepts regular files from Android’s built-in external storage document provider. A one-use callback passes the confirmed size and opens a pipe. The service rejects wrong owners, restricted or locked sessions, untrusted clients, unrecognized compositions, a busy LUN and malformed sizes. The shell interface cannot select a file. Review [testing and recovery](TESTING.md) before distribution.
+The non-exported picker explicitly launches com.android.documentsui. It accepts local regular files from the built-in external storage and Downloads document providers. Keep document IDs opaque. The app opens only the granted content URI and checks the resulting descriptor. If your ROM replaces DocumentsUI or either provider, review the package, authority and manifest queries together before porting. A one-use callback passes the confirmed size and opens a pipe. The service rejects wrong owners, restricted or locked sessions, untrusted clients, unrecognized compositions, a busy LUN and malformed sizes. The shell interface cannot select a file. Review [testing and recovery](TESTING.md) before distribution.
 
 ## Rollback
 

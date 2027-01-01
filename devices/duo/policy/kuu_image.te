@@ -7,9 +7,16 @@ type kuu_image_data, file_type, data_file_type, core_data_file_type;
 get_prop(system_server, ffs_control_prop)
 
 type_transition system_server system_data_file:dir kuu_image_data "kuu_usb";
-allow system_server kuu_image_data:dir create_dir_perms;
-allow system_server kuu_image_data:file create_file_perms;
+allow system_server kuu_image_data:dir { create getattr search write add_name remove_name };
+allow system_server kuu_image_data:file { create open getattr read write setattr rename unlink };
 # fsg_lun_open runs in the writer. The mass-storage thread later calls
 # kernel_read -> vfs_read with that open file, never a writable medium.
 allow kernel system_server:fd use;
 allow kernel kuu_image_data:file read;
+
+# The app streams only through a Binder pipe. The kernel uses an already
+# opened read-only descriptor. Neither can open the staging path.
+neverallow { appdomain shell } kuu_image_data:{ dir file } { open read write };
+neverallow kernel kuu_image_data:file { create open write append };
+neverallow { appdomain shell } configfs:file { read write };
+neverallow { appdomain shell } configfs:lnk_file read;

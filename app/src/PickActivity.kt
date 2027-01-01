@@ -34,6 +34,7 @@ class PickActivity : ComponentActivity() {
         if (state != null || token == null) return finish()
         try {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                setPackage("com.android.documentsui")
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
                 putExtra(Intent.EXTRA_LOCAL_ONLY, true)
@@ -48,8 +49,11 @@ class PickActivity : ComponentActivity() {
         super.onActivityResult(request, result, data)
         val uri = data?.data
         if (request != 1 || result != RESULT_OK || uri == null) return finish()
-        // Accept only the built-in local storage provider. No cloud, network or raw paths.
-        if (uri.scheme != "content" || uri.authority != "com.android.externalstorage.documents"
+        // Keep document IDs opaque, including Downloads' raw: and msf: IDs.
+        // Only the system picker can supply a temporary read grant.
+        if (uri.scheme != "content" || (uri.authority != "com.android.externalstorage.documents"
+                && uri.authority != "com.android.providers.downloads.documents")
+                || DocumentsContract.isTreeUri(uri)
                 || !DocumentsContract.isDocumentUri(this, uri)) return invalid()
         thread(name = "HostImageInspect") {
             var fd: ParcelFileDescriptor? = null
@@ -57,8 +61,12 @@ class PickActivity : ComponentActivity() {
                 val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
                     null, null, null)?.use {
                     require(it.moveToFirst())
-                    it.getString(0).filter { c -> !c.isISOControl() &&
-                        Character.getType(c) != Character.FORMAT.toInt() }.take(120)
+                    // Never silently change or truncate the name shown for confirmation.
+                    it.getString(0).also { label ->
+                        require(label.length <= 255 && label.none { c ->
+                            c.isISOControl() || Character.getType(c) == Character.FORMAT.toInt()
+                        })
+                    }
                 } ?: error("name")
                 require(name.isNotBlank())
                 val opened = requireNotNull(contentResolver.openFileDescriptor(uri, "r"))
@@ -109,6 +117,7 @@ class PickActivity : ComponentActivity() {
     }
 
     private fun share(size: Long) {
+        if (!hasWindowFocus() || isFinishing || isDestroyed) return
         val binder = token ?: return finish()
         val file = source ?: return finish()
         token = null

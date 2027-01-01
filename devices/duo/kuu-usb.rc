@@ -1,7 +1,7 @@
 # Qualcomm creates this gadget during boot. Never change shell access.
 on property:sys.boot_completed=1 && property:ro.hardware=surfaceduo && property:ro.system.kuu.usb_image=true
     chown root system /config/usb_gadget/g1
-    chmod 0770 /config/usb_gadget/g1
+    chmod 0710 /config/usb_gadget/g1
     # Vendor init creates b.1 as root:root 0770. Allow system to traverse
     # for readlink on f1 and f2, without directory listing or link changes.
     chmod 0700 /config/usb_gadget/g1/configs/b.1

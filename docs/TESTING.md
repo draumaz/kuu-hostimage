@@ -1,5 +1,9 @@
 # Testing and recovery
 
+## Policy checks
+
+Run `SEPOLICY_ANALYZE=/path/to/sepolicy-analyze bash tools/check-policy.sh /path/to/merged-policy` against the compiled platform and vendor policy for the Duo. The checks verify expected grants and six forbidden access patterns. Retain the full platform policy tests as well. Adjust the expected labels when porting.
+
 ## Host checks
 
 Run `tools/test.sh` from the project root with Python 3, a JDK and Kotlin/JVM on PATH. From a matching AOSP checkout the bundled tools can be selected as follows.
@@ -22,7 +26,7 @@ Use disposable media and unmount it on the host before interrupting a session.
 
 ## Test a device
 
-1. Start with a small disposable hybrid ISO with an optical boot catalog. Record its byte count and SHA-256. Copy it to a dedicated folder in internal storage. Use a trusted PC and a known data cable. Keep the owner unlocked and any other USB hosts disconnected.
+1. Start with a small disposable hybrid ISO with an optical boot catalog. Record its byte count and SHA-256. Copy it to Downloads. Use a trusted PC and a known data cable. Keep the owner unlocked and any other USB hosts disconnected.
 2. Check the device identity, enforcing mode, package, opt-in property and idle response. Replace SERIAL with the test device serial.
 
 ```sh
@@ -32,7 +36,7 @@ adb -s SERIAL shell getprop ro.system.kuu.usb_image
 adb -s SERIAL shell cmd usb kuu-image status
 ```
 
-3. Open Host Image → USB disk → Choose image. In the picker’s side menu open the device’s internal storage and select the test file. Downloads and Recents shortcuts may use a different provider. Confirm the filename, size and mode before tapping **Share read-only**. Wired and wireless ADB may both disappear as the device changes functions.
+3. Open Host Image → USB disk → Choose image. Open Downloads directly and select the test file. Repeat from internal storage to cover both providers. Confirm the filename, size and mode before tapping **Share read-only**. Wired and wireless ADB may both disappear as the device changes functions.
 4. On a Linux PC use `lsusb -t` and `lsblk -b -o NAME,TYPE,TRAN,SIZE,LOG-SEC,RO,MOUNTPOINTS`. Match the physical USB port and expected size. Look for USB class 08, direct-access type 0, 512-byte sectors and RO=1. Confirm the phone reports Connected. If writable, stop immediately without writing anything.
 5. Compare the **whole** device with the original. For example, after identifying an unmounted read-only test device and setting TEST_NODE to its exact path, run `sha256sum "$TEST_NODE"`. Never guess a node, format a disk or test protection by writing. Release any host mounts and readers. Tap Eject in Host Image. Check that the drive disappears, regular USB returns, and status reports IDLE, zero bytes and no error.
 6. Without restarting, repeat in CD-ROM mode. Expect optical type 5, 2048-byte sectors, RO=1, the same byte count and the same hash. Verify eject again. A short USB disconnect during setup is expected. A stuck transition or a session that remains active after eject fails the test.

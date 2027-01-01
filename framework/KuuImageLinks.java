@@ -18,6 +18,14 @@ final class KuuImageLinks {
         return target != null && CONFIG.resolve(target).normalize().equals(expected);
     }
 
+    // An idle charging gadget can have an MTP transport without a file-transfer
+    // session. No second function, debugging endpoint or alternate controller.
+    static boolean idleMtp(String mode, String controller, boolean chargingOnly, String first) {
+        return chargingOnly && "mtp".equals(mode) && "".equals(controller)
+                && (first == null || pointsTo(first, ROOT.resolve("functions/ffs.mtp"))
+                        || pointsTo(first, ROOT.resolve("functions/mtp.gs0")));
+    }
+
     static boolean matches(String mode, String first, String second) {
         if ("mass_storage,adb".equals(mode)) {
             return KuuImageProfile.ADB_FIRST

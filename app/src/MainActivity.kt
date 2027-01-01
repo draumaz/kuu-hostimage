@@ -229,7 +229,10 @@ private fun failure(error: String?) = when (error) {
     "CONTROLLER_ACCESS" -> "Android could not read the USB controller. Check for a Kuu update."
     "NO_LUN", "LUN_ACCESS" -> "Android could not access the USB disk slot. Check for a Kuu update."
     "POLICY_BLOCKED" -> "Unlock the owner profile and make sure USB data is allowed."
-    "BUSY" -> "Disconnect other USB accessories and turn off USB tethering, then try again."
+    "BUSY" -> "Finish or cancel the current share before starting another."
+    "USB_IN_USE" -> "Another USB drive is active. Eject it before sharing this image."
+    "USB_MODE" -> "In USB preferences, turn off tethering or other USB functions and select No data transfer."
+    "USB_NOT_READY" -> "Wait a moment for USB to finish switching. If this continues, reconnect the data cable."
     "INVALID_IMAGE" -> "Check the image size and select a complete local file."
     "STAGE_FAILED", "COPY_TIMEOUT" -> "The image could not be copied. Check the file and free space."
     "INTERRUPTED", "USB_CHANGED" -> "The USB session changed. Select your image again."
@@ -294,8 +297,8 @@ private fun Home(s: Session, command: (String) -> Unit) {
                     }
                 }
             }
-            Text(if (cd) "Use a bootable CD or DVD ISO up to 2,359,293,952 bytes."
-                else "Use a raw disk image or hybrid ISO up to 8 GiB.",
+            Text(if (cd) "Choose an ISO up to 2,250 MiB from Downloads or internal storage."
+                else "Choose a disk image or hybrid ISO up to 8 GiB from Downloads or internal storage.",
                 Modifier.padding(horizontal = 10.dp), color = palette.onSurfaceVariant)
             if (s.selectable) Action("Choose image", Icons.Rounded.FolderOpen) {
                 command(if (cd) "request cdrom" else "request disk")

@@ -44,6 +44,7 @@ final class KuuUsbImage {
     interface Legacy {
         boolean allowed();
         boolean adb();
+        boolean chargingOnly();
         boolean cable();
         void select(String config);
         void finished(String config);
@@ -147,6 +148,7 @@ final class KuuUsbImage {
         // sharing requires a visible owner session even without a PIN.
         KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
         return initialized && android.os.SELinux.isSELinuxEnforced() && usb.allowed()
+                && appUid() >= 0
                 && ActivityManager.getCurrentUser() == 0 && unlocked()
                 && context.getSystemService(PowerManager.class).isInteractive()
                 && !keyguard.isKeyguardLocked() && !keyguard.isDeviceLocked()
@@ -204,11 +206,11 @@ final class KuuUsbImage {
             if (!status && !request) stop(null);
             if (request && tx.phase != IDLE) failure = "BUSY";
             else if (tx.phase == IDLE) {
-                failure = tx.probe(allowed() && !cleanupPending && appUid() >= 0);
+                failure = tx.probe(allowed() && !cleanupPending);
                 if (request && failure == null) {
                     wired = usb.adb();
                     initialConfig = gadget.config();
-                    if (wired != initialConfig.endsWith("adb")) return denied("BUSY");
+                    if (wired != initialConfig.endsWith("adb")) return denied("USB_NOT_READY");
                     mode = args[1];
                     store = new KuuImageStore();
                     tx.phase = PICKING;
@@ -227,7 +229,7 @@ final class KuuUsbImage {
             boolean ready = failure == null && tx.phase != ERROR && allowed();
             if (tx.phase == IDLE && ready && usb.adb() != gadget.config().endsWith("adb")) {
                 ready = false;
-                failure = "BUSY";
+                failure = "USB_NOT_READY";
             }
             if (tx.phase == ACTIVE) ready &= gadget.ready(tx.target) && gadget.owned()
                     && gadget.attributes().equals("cdrom".equals(mode) ? "111" : "110");
@@ -259,7 +261,8 @@ final class KuuUsbImage {
     private ParcelFileDescriptor accept(int id, int uid, long length) {
         if (!tx.accepts(generation, id) || uid != appUid()) return null;
         if (length == -1) { stop("CANCELLED"); return null; }
-        if (!allowed() || now() >= deadline || wired != usb.adb()) {
+        if (!allowed() || now() >= deadline || wired != usb.adb()
+                || !initialConfig.equals(gadget.config())) {
             stop("POLICY_BLOCKED"); return null;
         }
         if (!KuuImageSwitch.valid(length, "cdrom".equals(mode))) {
