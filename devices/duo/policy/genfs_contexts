@@ -1,0 +1,7 @@
+genfscon configfs /usb_gadget/g1/UDC -- u:object_r:kuu_image_udc:s0
+genfscon configfs /usb_gadget/g1/functions/mass_storage.0/lun.0/ro -- u:object_r:kuu_image_lun:s0
+genfscon configfs /usb_gadget/g1/functions/mass_storage.0/lun.0/removable -- u:object_r:kuu_image_lun:s0
+genfscon configfs /usb_gadget/g1/functions/mass_storage.0/lun.0/file -- u:object_r:kuu_image_lun:s0
+genfscon configfs /usb_gadget/g1/functions/mass_storage.0/lun.0/cdrom -- u:object_r:kuu_image_lun:s0
+genfscon configfs /usb_gadget/g1/configs/b.1/f1 -l u:object_r:kuu_image_link:s0
+genfscon configfs /usb_gadget/g1/configs/b.1/f2 -l u:object_r:kuu_image_link:s0

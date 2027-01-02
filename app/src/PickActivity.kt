@@ -22,6 +22,9 @@ class PickActivity : ComponentActivity() {
     private var token: IBinder? = null
     private var source: ParcelFileDescriptor? = null
     private var optical = false
+    private var resumedForShare = false
+    private var selectedSize: Long? = null
+    private var inspecting = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -55,6 +58,7 @@ class PickActivity : ComponentActivity() {
                 && uri.authority != "com.android.providers.downloads.documents")
                 || DocumentsContract.isTreeUri(uri)
                 || !DocumentsContract.isDocumentUri(this, uri)) return invalid()
+        inspecting = true
         thread(name = "HostImageInspect") {
             var fd: ParcelFileDescriptor? = null
             try {
@@ -80,7 +84,12 @@ class PickActivity : ComponentActivity() {
                     if (isFinishing || isDestroyed) runCatching { opened.close() }
                     else {
                         source = opened
-                        confirm(name, size)
+                        if (intent.getBooleanExtra("shareOnSelection", false)) {
+                            selectedSize = size
+                            shareWhenReady()
+                        } else {
+                            confirm(name, size)
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -88,6 +97,34 @@ class PickActivity : ComponentActivity() {
                 runOnUiThread { if (!isDestroyed && !isFinishing) invalid() }
             }
         }
+    }
+
+    // The picker result can arrive before our window regains focus.
+    override fun onPostResume() {
+        super.onPostResume()
+        resumedForShare = true
+        shareWhenReady()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) shareWhenReady()
+    }
+
+    override fun onPause() {
+        resumedForShare = false
+        // Never start sharing a previous selection after leaving the activity.
+        if (inspecting && token != null && intent.getBooleanExtra("shareOnSelection", false)) {
+            finish()
+        }
+        super.onPause()
+    }
+
+    private fun shareWhenReady() {
+        val size = selectedSize ?: return
+        if (!resumedForShare || !hasWindowFocus() || isFinishing || isDestroyed) return
+        selectedSize = null
+        share(size)
     }
 
     private fun invalid() {
@@ -98,21 +135,6 @@ class PickActivity : ComponentActivity() {
     private fun confirm(name: String, size: Long) {
         setContent {
             ConfirmImage(name, size, optical, accept = { share(size) }, cancel = { finish() })
-        }
-    }
-
-    private fun respond(binder: IBinder, size: Long): ParcelFileDescriptor? {
-        val request = Parcel.obtain()
-        val response = Parcel.obtain()
-        try {
-            request.writeInterfaceToken(packageName)
-            request.writeLong(size)
-            if (!binder.transact(IBinder.FIRST_CALL_TRANSACTION, request, response, 0)) return null
-            response.readException()
-            return response.readTypedObject(ParcelFileDescriptor.CREATOR)
-        } finally {
-            request.recycle()
-            response.recycle()
         }
     }
 
@@ -147,12 +169,15 @@ class PickActivity : ComponentActivity() {
                 }
             }
         }
-        // Keep the client visible during staging, including shell-initiated sessions.
-        startActivity(Intent(this, MainActivity::class.java).addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        // Close the picker task so the temporary URI grant expires. The open
-        // descriptor stays with the copy worker until EOF or cancellation.
-        finishAndRemoveTask()
+        if (intent.getBooleanExtra("shareOnSelection", false)) {
+            // Reveal the existing activity in its panel, preserving the split.
+            finish()
+        } else {
+            // Only the external picker has a disposable task of its own.
+            startActivity(Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            finishAndRemoveTask()
+        }
     }
 
     override fun onDestroy() {
@@ -161,5 +186,20 @@ class PickActivity : ComponentActivity() {
             thread { runCatching { respond(binder, -1)?.close() } }
         }
         super.onDestroy()
+    }
+}
+
+internal fun android.content.Context.respond(binder: IBinder, size: Long): ParcelFileDescriptor? {
+    val request = Parcel.obtain()
+    val response = Parcel.obtain()
+    try {
+        request.writeInterfaceToken(packageName)
+        request.writeLong(size)
+        if (!binder.transact(IBinder.FIRST_CALL_TRANSACTION, request, response, 0)) return null
+        response.readException()
+        return response.readTypedObject(ParcelFileDescriptor.CREATOR)
+    } finally {
+        request.recycle()
+        response.recycle()
     }
 }

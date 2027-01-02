@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.setHideOverlayWindows(true)
+        window.decorView.filterTouchesWhenObscured = true
         setContent { Home(session, ::command) }
     }
 
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun command(op: String) {
-        if (!visible) return
+        if (!visible || (op.startsWith("request ") && !hasWindowFocus())) return
         if (busy) {
             if (op != "status" && pending == null) pending = op
             return
@@ -114,8 +115,24 @@ class MainActivity : ComponentActivity() {
         sendOrderedBroadcast(request, null, options, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 busy = false
-                if (!visible) return
                 val current = Session.parse(resultData)
+                if (op.startsWith("request ")) {
+                    val picker = getResultExtras(false)
+                    val callback = picker?.getBinder("callback")
+                    if (callback != null) {
+                        val launched = visible && hasWindowFocus() && !isFinishing && !isDestroyed &&
+                            current.state == "PICKING" && op == "request ${picker.getString("mode")}" &&
+                            runCatching {
+                                startActivity(Intent(this@MainActivity, PickActivity::class.java)
+                                    .putExtras(picker).putExtra("shareOnSelection", true))
+                            }.isSuccess
+                        // A late response must cancel only its own selection.
+                        if (!launched) kotlin.concurrent.thread {
+                            runCatching { applicationContext.respond(callback, -1)?.close() }
+                        }
+                    }
+                }
+                if (!visible) return
                 session = current.copy(waitingForHost = handshake.waiting(
                     current.state == "ACTIVE", current.connected, SystemClock.elapsedRealtime()))
                 val next = pending
@@ -245,7 +262,7 @@ private fun Status(s: Session) {
     val amount = String.format(Locale.getDefault(), "%.1f MiB", s.bytes / 1048576.0)
     when (s.state) {
         "CHECKING" -> Hero(Icons.Rounded.Usb, "Checking USB", "Looking for the USB controller.")
-        "PICKING" -> Hero(Icons.Rounded.FolderOpen, "Choosing an image", "Confirm the file on your device to continue.")
+        "PICKING" -> Hero(Icons.Rounded.FolderOpen, "Choosing an image", "Select a file on your device to continue.")
         "STAGING" -> Hero(Icons.Rounded.Storage, "Preparing image", "$amount copied. Keep your device unlocked.", progress = true)
         "SWITCHING", "ACTIVE" -> when {
             s.state == "SWITCHING" || s.waitingForHost ->
@@ -300,6 +317,9 @@ private fun Home(s: Session, command: (String) -> Unit) {
             Text(if (cd) "Choose an ISO up to 2,250 MiB from Downloads or internal storage."
                 else "Choose a disk image or hybrid ISO up to 8 GiB from Downloads or internal storage.",
                 Modifier.padding(horizontal = 10.dp), color = palette.onSurfaceVariant)
+            if (s.selectable) Text(
+                "Selecting a file shares the entire image read-only with the connected computer.",
+                Modifier.padding(horizontal = 10.dp), color = palette.onSurface)
             if (s.selectable) Action("Choose image", Icons.Rounded.FolderOpen) {
                 command(if (cd) "request cdrom" else "request disk")
             } else if (s.idle) Action("Check again", Icons.Rounded.Usb) { command("status") }

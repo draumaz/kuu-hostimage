@@ -1,8 +1,15 @@
-# Opt-in test product only. #188 uses the configfs superblock label for all
-# nodes (security/selinux/hooks.c). Only add the two missing read operations
-# for the existing gadget owner. Keep writes and directory access unchanged.
-allow system_server configfs:file read;
-allow system_server configfs:lnk_file read;
+# Kernel #189 resolves file and link labels within ConfigFS.
+# Keep the generic root type unreadable to the Host Image controller.
+type kuu_image_udc, fs_type;
+type kuu_image_lun, fs_type;
+type kuu_image_link, fs_type;
+allow system_server kuu_image_udc:file { getattr open read };
+allow system_server kuu_image_lun:file { getattr open read write };
+allow system_server kuu_image_link:lnk_file read;
+allow { init vendor_init } kuu_image_udc:file { getattr open read write setattr };
+allow { init vendor_init } kuu_image_lun:file { getattr open read write setattr };
+allow { init vendor_init } kuu_image_link:lnk_file { getattr read unlink };
+
 type kuu_image_data, file_type, data_file_type, core_data_file_type;
 get_prop(system_server, ffs_control_prop)
 
@@ -20,3 +27,10 @@ neverallow { appdomain shell } kuu_image_data:{ dir file } { open read write };
 neverallow kernel kuu_image_data:file { create open write append };
 neverallow { appdomain shell } configfs:file { read write };
 neverallow { appdomain shell } configfs:lnk_file read;
+
+neverallow system_server configfs:{ file lnk_file } read;
+neverallow system_server kuu_image_udc:file write;
+neverallow system_server kuu_image_lun:file { create unlink setattr };
+neverallow system_server kuu_image_link:lnk_file { create unlink };
+neverallow { appdomain shell } { kuu_image_udc kuu_image_lun }:file { open read write };
+neverallow { appdomain shell } kuu_image_link:lnk_file read;

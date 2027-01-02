@@ -13,6 +13,12 @@ final class KuuImageGuard {
                 || (LUN + "cdrom").equals(path);
     }
 
+    static boolean expectedLabel(String path, String label) {
+        if (!allowedNode(path, false)) return false;
+        return CONTROLLER.equals(path) ? KuuImageProfile.UDC_LABEL.equals(label)
+                : KuuImageProfile.LUN_LABEL.equals(label);
+    }
+
     static boolean allowedStore(String attr, String value, String image) {
         if ("file".equals(attr)) return "".equals(value) || image.equals(value);
         return ("ro".equals(attr) || "cdrom".equals(attr) || "removable".equals(attr))

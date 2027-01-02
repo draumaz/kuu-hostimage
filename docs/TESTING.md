@@ -2,7 +2,7 @@
 
 ## Policy checks
 
-Run `SEPOLICY_ANALYZE=/path/to/sepolicy-analyze bash tools/check-policy.sh /path/to/merged-policy` against the compiled platform and vendor policy for the Duo. The checks verify expected grants and six forbidden access patterns. Retain the full platform policy tests as well. Adjust the expected labels when porting.
+Run `SEPOLICY_ANALYZE=/path/to/sepolicy-analyze bash tools/check-policy.sh /path/to/merged-policy` against the compiled platform and vendor policy for the Duo. The checks verify expected grants and twelve forbidden access patterns. Retain the full platform policy tests as well. Adjust the expected labels when porting.
 
 ## Host checks
 
@@ -36,11 +36,12 @@ adb -s SERIAL shell getprop ro.system.kuu.usb_image
 adb -s SERIAL shell cmd usb kuu-image status
 ```
 
-3. Open Host Image → USB disk → Choose image. Open Downloads directly and select the test file. Repeat from internal storage to cover both providers. Confirm the filename, size and mode before tapping **Share read-only**. Wired and wireless ADB may both disappear as the device changes functions.
+3. Open Host Image → USB disk → Choose image. Open Downloads directly and select the test file. Repeat from internal storage to cover both providers. Check that selecting the file starts sharing without another prompt. Wired and wireless ADB may both disappear as the device changes functions.
 4. On a Linux PC use `lsusb -t` and `lsblk -b -o NAME,TYPE,TRAN,SIZE,LOG-SEC,RO,MOUNTPOINTS`. Match the physical USB port and expected size. Look for USB class 08, direct-access type 0, 512-byte sectors and RO=1. Confirm the phone reports Connected. If writable, stop immediately without writing anything.
 5. Compare the **whole** device with the original. For example, after identifying an unmounted read-only test device and setting TEST_NODE to its exact path, run `sha256sum "$TEST_NODE"`. Never guess a node, format a disk or test protection by writing. Release any host mounts and readers. Tap Eject in Host Image. Check that the drive disappears, regular USB returns, and status reports IDLE, zero bytes and no error.
 6. Without restarting, repeat in CD-ROM mode. Expect optical type 5, 2048-byte sectors, RO=1, the same byte count and the same hash. Verify eject again. A short USB disconnect during setup is expected. A stuck transition or a session that remains active after eject fails the test.
-7. Test with debugging disabled and enabled. Check notification eject, picker cancellation, an already occupied LUN, policy denial, screen lock, physical unplug, suspend, USB bus reset and recovery after process restart and reboot. Verify no sharing resumes at boot, private files are removed after safe restoration and no unauthorized data mode is enabled. Confirm ordinary charging, MTP and host accessories still work.
+7. Start in split screen. Try both modes with another app alongside, cancel with Back, rotate and repeat. The picker should stay in the requesting task and return to the same screen. In a separate shell test, select a file and cancel at confirmation. Expect IDLE, zero bytes and no USB storage device.
+8. Test with debugging disabled and enabled. Check notification eject, picker cancellation, an already occupied LUN, policy denial, screen lock, physical unplug, suspend, USB bus reset and recovery after process restart and reboot. Verify no sharing resumes at boot, private files are removed after safe restoration and no unauthorized data mode is enabled. Confirm ordinary charging, MTP and host accessories still work.
 8. Treat firmware boot as a separate experiment on a spare machine. Use a known benign image, stop at the boot menu and never run an installer. Do not infer bootability from a matching hash.
 
 ## Shell interface

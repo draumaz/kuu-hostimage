@@ -2,7 +2,7 @@
 
 Share an image from an Android phone as a **read-only USB disk or CD-ROM**. A connected computer sees standard USB storage. It needs no companion software.
 
-Open Host Image, choose a mode, select a local file from **Downloads** or internal storage and confirm **Share read-only**. Keep the phone unlocked. Eject in Host Image when the computer finishes reading. Android restores the previous USB connection.
+Open Host Image, choose a mode and tap **Choose image**. Selecting a file in **Downloads** or internal storage immediately shares the entire image read-only. Keep the phone unlocked. Eject in Host Image when the computer finishes reading. Android restores the previous USB connection.
 
 | USB disk · Dark | CD-ROM · Light |
 | :---: | :---: |
@@ -11,6 +11,10 @@ Open Host Image, choose a mode, select a local file from **Downloads** or intern
 Captured on the original Surface Duo running Kuu 2026123011. Select either screenshot to see it at full size.
 
 ## What works
+
+On the original Surface Duo running Kuu 2027010102 and kernel #189, both modes kept Host Image beside the other app during selection and cancellation. A Linux PC verified the full read-only ISO in each mode. Screen timeout ejected the disk.
+
+The current Duo profile requires [per-node ConfigFS labels](docs/KERNEL.md#access-boundaries). Pair it with kernel #189 or equivalent support. Earlier test results below use the previous profile.
 
 On Kuu 2026123104, both modes worked directly from Downloads with **USB debugging off**. A Linux PC read all 17,190,912 bytes in each mode. Both SHA-256 hashes matched the original ISO. Eject returned the app to Ready to share.
 
@@ -33,7 +37,7 @@ This is experimental Android platform source. Installing the APK alone cannot ad
 - [Port a board or kernel](docs/KERNEL.md) covers ConfigFS, USB composition, kernel options and SELinux.
 - [Test a port](docs/TESTING.md) covers acceptance checks, recovery, diagnostics and the optional shell interface.
 
-The app runs under its own UID. Android checks the preinstalled caller and device policy, then asks for confirmation for each image. A private copy in credential-encrypted storage backs the USB device. Allow space for that copy plus 1 GiB. **Any computer connected during sharing can read the entire image**, including unused sectors. Start with a disposable image and a trusted PC. Do not expose a live filesystem or personal backup.
+The app runs under its own UID. Android checks the preinstalled caller and device policy, and requires separate on-device confirmation for requests from a computer. A private copy in credential-encrypted storage backs the USB device. Allow space for that copy plus 1 GiB. **Any computer connected during sharing can read the entire image**, including unused sectors. Start with a disposable image and a trusted PC. Do not expose a live filesystem or personal backup.
 
 ## Credits and license
 

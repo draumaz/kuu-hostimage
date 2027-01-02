@@ -4,7 +4,7 @@ The phone is the USB **peripheral**. A PC provides the host port. Support for fl
 
 ## Kernel prerequisites
 
-The reference Duo runs [Kuu kernel #188](https://github.com/draumaz/kernel_microsoft_surfaceduo) with the mass-storage function already available. The project ships no kernel binary or loadable driver. Check the final kernel configuration after resolving dependencies, including the SoC-specific device controller and peripheral or dual-role support.
+The reference Duo runs [Kuu kernel #189](https://github.com/draumaz/kuu/blob/dev-17/prebuilts/boot/5.4/README.md) with the mass-storage function already available. The project ships no kernel binary or loadable driver. Check the final kernel configuration after resolving dependencies, including the SoC-specific device controller and peripheral or dual-role support.
 
 | Configuration | Purpose |
 | --- | --- |
@@ -34,14 +34,18 @@ Vendor rules must unbind before changing links or LUN flags, remove stale functi
 ## Create a profile
 
 1. Copy devices/duo to a new directory under devices. Rename all board paths in its makefiles. Update the hardware trigger in kuu-usb.rc and review every owner, mode and node against your board.
-2. Set the build device, vendor device, hardware, root, configuration, controller, function paths, label and link order in [KuuImageProfile.java](../devices/duo/KuuImageProfile.java). Keep ROOT slash-terminated and use relative paths for CONFIG, STORAGE, ADB and LUN. ADB_FIRST controls the composite order. The standalone function must occupy f1. If your device has different slot names, change KuuImageGadget and the tests as well.
+2. Set the build device, vendor device, hardware, root, configuration, controller, function paths, UDC and LUN labels, and link order in [KuuImageProfile.java](../devices/duo/KuuImageProfile.java). Keep ROOT slash-terminated and use relative paths for CONFIG, STORAGE, ADB and LUN. ADB_FIRST controls the composite order. The standalone function must occupy f1. If your device has different slot names, change KuuImageGadget and the tests as well.
 3. Verify that the LUN exposes file, ro, removable and cdrom, initially with an empty file. The controller must support reading the selected file path back. Disk mode requests ro=1, removable=1, cdrom=0. Optical mode requests all three flags set. Never substitute a writable live block device. Keep the controller and fixed attributes root-owned. Test readback of all flags after each switch.
 4. Update the policy for the observed labels. Compile both platform and vendor policy, run the tree’s neverallow and compatibility tests, and boot enforcing. Run the framework tool with your new directory name as --profile. Select the matching product and policy includes. Update the profile-specific host tests to assert your actual link layout.
 5. Test restoration starting from every normal mode your product supports. The supplied implementation handles none, adb, mtp, ptp and midi, including their supported ADB combinations. Changing accepted compositions requires corresponding restore logic.
 
 ## Access boundaries
 
-Read the [policy](../devices/duo/policy/kuu_image.te) before adoption. On #188 the ConfigFS nodes share one SELinux type. The trial adds type-wide file and symlink read to system_server. The Java allowlist restricts this implementation’s operations, but does not narrow the policy grant. Review that tradeoff independently. Where supported, prefer distinct labels and adjust the descriptor checks accordingly. The Duo uses root:system 0710 for both g1 and configs/b.1 so the service can traverse it without listing or modifying links. The reference guard checks root ownership, system group, mode 0640 for UDC and 0660 for the four LUN attributes on each opened descriptor. Review KuuImageGuard alongside the board profile and init rules.
+The Duo profile needs SELinux path lookup for ConfigFS files **and symlinks**. The original #188 kernel assigns one generic label to all of them. Review the [#189 kernel change](https://github.com/draumaz/kuu/blob/dev-17/prebuilts/boot/5.4/0189-configfs.patch) against your kernel before porting. It enables genfs lookup for ConfigFS and includes its symlinks in that lookup. Check the effects on other USB functions and ConfigFS users on your board.
+
+Install [genfs_contexts](../devices/duo/policy/genfs_contexts) with the [policy](../devices/duo/policy/kuu_image.te). Keep the generic mount label. Verify the UDC file resolves to `kuu_image_udc`, the four storage attributes to `kuu_image_lun`, and the f1 and f2 symlinks to `kuu_image_link` during a share. Check the links themselves before following their targets. The service checks the label on each open file descriptor and rejects missing, generic or swapped labels. A board that lacks this support should leave Host Image disabled. Keep the previous system and kernel together for recovery.
+
+The Duo uses root:system 0710 for both g1 and configs/b.1 so the service can traverse it without listing or modifying links. The reference guard checks root ownership, system group, mode 0640 for UDC and 0660 for the four LUN attributes on each opened descriptor. Review KuuImageGuard alongside the board profile and init rules.
 
 On the Duo, charging alone can leave the MTP transport unbound. The exception requires matching USB properties, no file transfer requested, debugging disabled and no other functions. Review the allowed MTP link names and the nine vendor function slots when porting. An active share always needs a bound controller and the expected storage links.
 

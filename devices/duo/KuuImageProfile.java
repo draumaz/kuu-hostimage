@@ -12,7 +12,8 @@ final class KuuImageProfile {
     static final String ADB = "functions/ffs.adb";
     static final String LUN = STORAGE + "/lun.0/";
     static final String UDC = "a600000.dwc3";
-    static final String LABEL = "u:object_r:configfs:s0";
+    static final String UDC_LABEL = "u:object_r:kuu_image_udc:s0";
+    static final String LUN_LABEL = "u:object_r:kuu_image_lun:s0";
     static final boolean ADB_FIRST = true;
 
     private KuuImageProfile() {}

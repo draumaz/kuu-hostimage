@@ -97,7 +97,9 @@ final class KuuUsbImage {
                 }
                 String op = i.getStringExtra("command");
                 if (op == null || op.length() > 32) return;
-                Result result = execute(op.split(" ", -1));
+                Bundle picker = new Bundle();
+                Result result = execute(op.split(" ", -1), picker);
+                if (picker.containsKey("callback")) setResultExtras(picker);
                 setResultData(result.json);
             }
         }, UserHandle.SYSTEM, new IntentFilter(ACTION), null, handler, Context.RECEIVER_EXPORTED);
@@ -193,11 +195,11 @@ final class KuuUsbImage {
     }
 
     Result command(String[] args) {
-        Result answer = serialized(() -> execute(args));
+        Result answer = serialized(() -> execute(args, null));
         return answer == null ? denied("USB_TIMEOUT") : answer;
     }
 
-    private Result execute(String[] args) {
+    private Result execute(String[] args, Bundle appPicker) {
         if (!KuuImageSwitch.validCommand(args)) return denied("BAD_ARGUMENT");
         boolean status = "status".equals(args[0]);
         boolean request = "request".equals(args[0]);
@@ -216,13 +218,18 @@ final class KuuUsbImage {
                     tx.phase = PICKING;
                     tx.error = null;
                     deadline = now() + 120_000;
-                    Bundle extras = new Bundle();
+                    // Return the one-use callback to the requesting activity so it
+                    // can keep DocumentsUI in its existing split-screen task.
+                    Bundle extras = appPicker != null ? appPicker : new Bundle();
                     extras.putBinder("callback", new Selection(++generation, appUid()));
                     extras.putString("mode", mode);
-                    context.startActivityAsUser(new Intent().setClassName(APP, APP + ".PickActivity")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                    | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-                            .putExtras(extras), UserHandle.SYSTEM);
+                    if (appPicker == null) {
+                        // Shell has no calling activity and always needs confirmation.
+                        context.startActivityAsUser(new Intent().setClassName(APP, APP + ".PickActivity")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                        | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                                .putExtras(extras), UserHandle.SYSTEM);
+                    }
                     schedule();
                 }
             }

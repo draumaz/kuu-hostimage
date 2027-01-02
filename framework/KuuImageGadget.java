@@ -28,8 +28,7 @@ final class KuuImageGadget implements KuuImageSwitch.Backend {
 
     KuuImageGadget(KuuUsbImage.Legacy legacy) { usb = legacy; }
 
-    // On #188 ConfigFS nodes share one label. Restrict the service to these
-    // fixed attributes and check the opened descriptor before any I/O.
+    // Require the #189 label on the opened descriptor. Never fall back to generic ConfigFS.
     private static FileDescriptor openNode(String path, boolean write)
             throws IOException, ErrnoException {
         if (!KuuImageGuard.allowedNode(path, write)) throw new IOException();
@@ -40,7 +39,7 @@ final class KuuImageGadget implements KuuImageSwitch.Backend {
             StructStat st = Os.fstat(fd);
             valid = OsConstants.S_ISREG(st.st_mode)
                     && KuuImageGuard.safeNode(path, st.st_uid, st.st_gid, st.st_mode)
-                    && KuuImageProfile.LABEL.equals(android.os.SELinux.getFileContext(fd));
+                    && KuuImageGuard.expectedLabel(path, android.os.SELinux.getFileContext(fd));
             if (!valid) throw new IOException();
             return fd;
         } finally {
